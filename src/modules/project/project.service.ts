@@ -22,7 +22,7 @@ export class ProjectService {
    */
   static async getProjectSummary(projectId: string): Promise<IProjectSummary> {
     const project = await Project.findById(projectId)
-      .populate("owner", "firstName surName otherNames email fullname")
+      .populate("owner", "email fullname avatar")
       .lean({ virtuals: true });
 
     if (!project) throw new AppError("Project not found", 404);
@@ -162,7 +162,7 @@ export class ProjectService {
    */
   static async getProjectMembers(projectId: string): Promise<IProjectMember[]> {
     const members = await ProjectMember.find({ project: projectId })
-      .populate("user", "firstName surName otherNames email") // needed fields
+      .populate("user", "email fullname avatar") // needed fields
       .populate("project", "name")
       .lean({ virtuals: true }); // include virtuals like fullname
 
@@ -202,6 +202,29 @@ export class ProjectService {
       session.endSession();
       throw err;
     }
+  }
+
+  /**
+   *  update project details (only MANAGER or OWNER can update)
+   */
+  static async updateProject(
+    projectId: string,
+    currentUserId: string,
+    updates: Partial<{ name: string; description: string }>
+  ): Promise<IProject> {
+    const project = await Project.findById(projectId);
+    if (!project) throw new AppError("Project not found", 404);
+    // Ensure current user is MANAGER or OWNER
+    const currentMember = await ProjectMember.findOne({
+      project: projectId,
+      user: currentUserId,
+    });
+    if (!currentMember || ![MEMBER_ROLE.MANAGER].includes(currentMember.role)) {
+      throw new AppError("Only managers can update project details", 403);
+    }
+    Object.assign(project, updates);
+    await project.save();
+    return project;
   }
 
   /**

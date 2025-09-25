@@ -2,33 +2,93 @@
 import { Router } from "express";
 import { TaskController } from "./task.controller";
 import { authMiddleware } from "../../middleware/authMiddleware";
+import { validate } from "../../middleware/validate";
 import commentRoutes from "../comment/comment.routes";
+import { TaskValidation } from "./task.validate";
+import { createRateLimiter } from "../../middleware/rateLimiter";
+
+const createTaskLimiter = createRateLimiter(
+  20,
+  60 * 1000,
+  "Too many task creation attempts, please try again later."
+);
+
+const updateTaskLimiter = createRateLimiter(
+  30,
+  60 * 1000,
+  "Too many task update attempts, please try again later."
+);
+
+const deleteTaskLimiter = createRateLimiter(
+  10,
+  60 * 1000,
+  "Too many task deletion attempts, please try again later."
+);
+const reassignTaskLimiter = createRateLimiter(
+  15,
+  60 * 1000,
+  "Too many task reassignment attempts, please try again later."
+);
+
+const updateStatusLimiter = createRateLimiter(
+  20,
+  60 * 1000,
+  "Too many status update attempts, please try again later."
+);
+
+const fetchTasksLimiter = createRateLimiter(
+  60,
+  60 * 1000,
+  "Too many requests to fetch tasks, please try again later."
+);
 
 const router = Router({ mergeParams: true });
-// mergeParams → lets us access projectId from parent route
 
-// All routes require authentication
+// All routes below this middleware require authentication
 router.use(authMiddleware);
 
-// Create a new task (only manager/owner can do this)
-router.post("/", TaskController.createTask);
+// Create task
+router.post(
+  "/",
+  createTaskLimiter,
+  validate(TaskValidation.create),
+  TaskController.createTask
+);
 
-// Reassign task (only manager/owner)
-router.put("/:taskId/reassign", TaskController.reassignTask);
+// Get all tasks (no validation needed since no body)
+router.get("/", fetchTasksLimiter, TaskController.getProjectTasks);
 
-// Update task status (assignee OR manager/owner)
-router.put("/:taskId/status", TaskController.updateTaskStatus);
+// Get single task
+router.get("/:taskId", fetchTasksLimiter, TaskController.getTask);
 
-// Delete a task (only manager/owner)
-router.delete("/:taskId", TaskController.deleteTask);
+// Reassign
+router.put(
+  "/:taskId/reassign",
+  reassignTaskLimiter,
+  validate(TaskValidation.reassign),
+  TaskController.reassignTask
+);
 
-// Get all tasks for the project (any member)
-router.get("/", TaskController.getProjectTasks);
+// Update task (title, description, dueDate, )
+router.put(
+  "/:taskId",
+  updateTaskLimiter,
+  validate(TaskValidation.update),
+  TaskController.updateTaskDetails
+);
 
-/**
- * Nested Comment routes (with mergeParams support)
- * e.g. /tasks/:taskId/comments
- */
+// Update status
+router.put(
+  "/:taskId/status",
+  updateStatusLimiter,
+  validate(TaskValidation.updateStatus),
+  TaskController.updateTaskStatus
+);
+
+// Delete task (no body, so can skip validate or pass TaskValidation.delete)
+router.delete("/:taskId", deleteTaskLimiter, TaskController.deleteTask);
+
+// Nested comments
 router.use("/:taskId/comments", commentRoutes);
 
 export default router;

@@ -35,7 +35,7 @@ export class UserController {
       });
 
       res.cookie("token", result.token, {
-        maxAge: 60 * 60 * 1000,
+        maxAge: 5 * 60 * 60 * 1000,
         httpOnly: true,
       });
       res.status(201).json(result.user);
@@ -51,7 +51,7 @@ export class UserController {
       const result = await UserService.login({ email, password });
 
       res.cookie("token", result.token, {
-        maxAge: 60 * 60 * 1000,
+        maxAge: 5 * 60 * 60 * 1000,
         httpOnly: true,
       });
       res.status(200).json(result.user);

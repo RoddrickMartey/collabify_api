@@ -1,10 +1,7 @@
 import { Task, ITask, TASK_STATUS } from "./task.schema";
 import { Project } from "../project/project.schema";
-import {
-  ProjectMember,
-  MEMBER_ROLE,
-} from "../projectMember/projectMember.schema";
-import { User } from "../user/user.schema";
+import { MEMBER_ROLE } from "../projectMember/projectMember.schema";
+// import { User } from "../user/user.schema";
 import { AppError } from "../../utils/appError";
 import mongoose from "mongoose";
 import { ProjectService } from "../project/project.service";
@@ -166,7 +163,45 @@ export class TaskService {
   static async getProjectTasks(projectId: string): Promise<ITask[]> {
     return Task.find({ project: projectId }).populate(
       "assignee",
-      "firstName surName email"
+      "email fullname avatar"
     );
+  }
+
+  /**
+   * Get a task for a project
+   */
+  static async getTask(taskId: string): Promise<ITask> {
+    const task = await Task.findById(taskId).populate(
+      "assignee",
+      "email fullname avatar"
+    );
+    if (!task) throw new AppError("Task not found", 404);
+    return task;
+  }
+
+  /**
+   * Update a task (only MANAGER or OWNER can update).
+   */
+  static async updateTask(
+    taskId: string,
+    userId: string,
+    updates: {
+      title?: string;
+      description?: string;
+      dueDate?: Date;
+    }
+  ): Promise<ITask> {
+    const task = await Task.findById(taskId).populate("project");
+    if (!task) throw new AppError("Task not found", 404);
+    const projectId = (task.project as any)._id ?? task.project;
+    // ensure manager or owner
+    await ProjectService.ensureManagerOrOwner(projectId.toString(), userId);
+    // apply updates
+    if (updates.title !== undefined) task.title = updates.title;
+    if (updates.description !== undefined)
+      task.description = updates.description;
+    if (updates.dueDate !== undefined) task.dueDate = updates.dueDate;
+    await task.save();
+    return task;
   }
 }

@@ -120,4 +120,23 @@ export class ProjectController {
       next(err);
     }
   }
+
+  /**
+   * Update project details (only managers/owner can do this)
+   */
+  static async updateProject(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { projectId } = req.params;
+      const { name, description } = req.body;
+      const currentUserId = req.user!.id;
+      const updatedProject = await ProjectService.updateProject(
+        projectId,
+        currentUserId,
+        { name, description }
+      );
+      res.json(updatedProject);
+    } catch (err) {
+      next(err);
+    }
+  }
 }

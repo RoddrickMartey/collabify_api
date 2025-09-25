@@ -9,7 +9,7 @@ export enum ROLE {
 export enum TITLE {
   MR = "MR",
   MRS = "MRS",
-  MS = "MS",
+  MS = "MISS",
   DR = "DR",
   PROF = "PROF",
 }
@@ -62,9 +62,6 @@ const userSchema = new Schema<IUser>(
   },
   { timestamps: true }
 );
-
-// ✅ Index for faster queries
-userSchema.index({ email: 1 });
 
 // --------- Helpers ---------
 // Capitalize first letter of a string

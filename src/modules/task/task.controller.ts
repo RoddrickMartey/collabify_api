@@ -118,4 +118,44 @@ export class TaskController {
       next(err);
     }
   }
+  /**
+   * Get a task for a project (any member).
+   */
+  static async getTask(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { taskId, projectId } = req.params;
+      const userId = req.user!.id;
+      // Ensure user is at least a member
+      await ProjectService.ensureMember(projectId, userId);
+      if (!taskId) throw new AppError("Task ID is required", 400);
+      const task = await TaskService.getTask(taskId);
+      res.json(task);
+    } catch (err) {
+      next(err);
+    }
+  }
+  /**
+   * Update task details (only MANAGER or OWNER can do this).
+   */
+  static async updateTaskDetails(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) {
+    try {
+      const { taskId } = req.params;
+      const { title, description, dueDate } = req.body;
+      const update: any = {};
+      if (title) update.title = title;
+      if (description) update.description = description;
+      if (dueDate) update.dueDate = dueDate;
+      const managerId = req.user!.id;
+      if (!taskId) throw new AppError("Task ID is required", 400);
+      if (!title) throw new AppError("Title is required", 400);
+      const task = await TaskService.updateTask(taskId, managerId, update);
+      res.json(task);
+    } catch (err) {
+      next(err);
+    }
+  }
 }

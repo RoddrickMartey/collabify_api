@@ -124,7 +124,7 @@ export class CommentService {
     );
 
     return Comment.find({ task: taskId })
-      .populate("author", "name email")
+      .populate("author", "fullname email avatar") // needed fields
       .sort({ createdAt: -1 });
   }
 }
